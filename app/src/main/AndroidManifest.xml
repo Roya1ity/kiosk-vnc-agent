@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     kiosk-vnc-agent — droidVNC-NG(GPL-2.0)를 무인 키오스크용으로 고친 판.
+    Modified 2026-12 for kiosk-vnc-agent — see README.md.
     원본과 다른 점: 바깥 앱이 원격을 켜는 통로(MainService 공개 · 공유 화면 · 관리 설정)를 닫고,
     중계기로 늘 붙어 있는 AgentService와 adb 전용 등록 통로(ProvisionProvider)를 더했다.
 -->

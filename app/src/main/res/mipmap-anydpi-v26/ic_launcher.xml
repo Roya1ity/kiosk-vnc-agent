@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 중립 앱 아이콘. 쓰는 곳마다 바꾸려면 private/res/mipmap-anydpi-v26/에 같은 이름의 파일을 둔다(README-KIOSK). -->
+<!-- droidVNC-NG (GPL-2.0) file. Modified 2026-12 for kiosk-vnc-agent: neutral icon (see README.md). -->
+<!-- 중립 앱 아이콘. 쓰는 곳마다 바꾸려면 private/res/mipmap-anydpi-v26/에 같은 이름의 파일을 둔다(README.md). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/agent_icon_bg" />
     <foreground android:drawable="@drawable/agent_launcher_fg" />

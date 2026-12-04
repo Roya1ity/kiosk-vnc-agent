@@ -1,3 +1,10 @@
+/*
+ * droidVNC-NG (GPL-2.0) file.
+ *
+ * Modified 2026-12 for kiosk-vnc-agent (changed spots are marked "FORK:"; see README.md):
+ * after an app update, restarts only the relay link (kioskagent.AgentService), not screen capture.
+ */
+
 package net.christianbeier.droidvnc_ng.autostart
 
 import android.content.BroadcastReceiver

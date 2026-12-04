@@ -1,3 +1,4 @@
+# droidVNC-NG (GPL-2.0) file. Modified 2026-12 for kiosk-vnc-agent: added -dontwarn for Bouncy Castle (see the end).
 # Add project specific R8 rules here.
 # AGP will combine all keep rule files in src/main/keepRules to pass to R8
 #

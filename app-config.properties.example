@@ -2,7 +2,7 @@
 #
 # 이 파일을 private/app-config.properties 로 복사해 값을 채운다(private/ 폴더는 .gitignore).
 #   mkdir -p private && cp app-config.properties.example private/app-config.properties
-# 파일이 없으면 빌드가 멈춘다. 문구 · 아이콘을 바꾸려면 private/res/ 에 같은 이름의 리소스를 둔다(README-KIOSK).
+# 파일이 없으면 빌드가 멈춘다. 문구 · 아이콘을 바꾸려면 private/res/ 에 같은 이름의 리소스를 둔다(README.md).
 # 글자는 UTF-8로 읽는다(앱 이름에 한글을 써도 된다).
 #
 # 값 고르는 순서: 빌드할 때 준 -P<키>=값 > 이 파일의 「<판>.<키>」 > 기본값.

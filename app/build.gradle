@@ -1,10 +1,12 @@
+// droidVNC-NG (GPL-2.0) build file. Modified 2026-12 for kiosk-vnc-agent: own version numbers; package name, app name and
+// relay/server values (BuildConfig) from private/app-config.properties; branding overlay private/res/; Bouncy Castle. See README.md.
 plugins {
     id 'com.android.application'
     id 'kotlin-android'
     id 'org.jetbrains.kotlin.plugin.serialization' version "$kotlin_version"
 }
 
-// 쓰는 곳마다 다른 것은 저장소에 두지 않고 루트의 private/ 폴더(.gitignore)에 둔다(README-KIOSK).
+// 쓰는 곳마다 다른 것은 저장소에 두지 않고 루트의 private/ 폴더(.gitignore)에 둔다(README.md).
 //   private/app-config.properties — 설치 패키지 · 앱 이름 · 중계기 주소 · 지문 · CRM 주소 · 소스 공개 주소 · adb 키 이름.
 //     키 · 뜻은 루트의 app-config.properties.example. 없으면 빌드를 멈춘다(예시 값으로 몰래 빌드돼 연결 안 되는 앱이 나가지 않게).
 //     글자는 UTF-8로 읽는다(앱 이름에 한글).

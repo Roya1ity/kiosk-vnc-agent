@@ -1,177 +1,95 @@
-# droidVNC-NG
+# kiosk-vnc-agent
 
-[![Join the chat at https://gitter.im/droidVNC-NG/community](https://badges.gitter.im/droidVNC-NG/community.svg)](https://gitter.im/droidVNC-NG/community?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
+> A fork of [droidVNC-NG](https://github.com/bk138/droidVNC-NG) 2.22.3 (GPL-2.0) for viewing and controlling unattended Android kiosks through an outbound relay connection: no inbound ports, no built-in web viewer, screen sharing only when the relay asks for a session. This is not an official droidVNC-NG release. The original README is kept as [README-upstream.md](README-upstream.md). The documentation below is in Korean.
 
-This is an Android VNC server using contemporary Android 7+ APIs. It therefore does not require
-root access. In reverence to the venerable [droid-VNC-server](https://github.com/oNaiPs/droidVncServer)
-it is called droidVNC-NG.
+무인 안드로이드 키오스크를 원격으로 보고 조작하기 위한 앱이다. [droidVNC-NG](https://github.com/bk138/droidVNC-NG) 2.22.3(GPL-2.0)을 고친 판이며, 이 저장소의 소스 전체는 원본과 같은 **GNU GPL 2.0**으로 공개한다(`COPYING`). droidVNC-NG 공식 판이 아니다.
 
-If you have a general question, it's best to [ask in the community chat](https://gitter.im/droidVNC-NG/community). If your concern is about a bug or feature request instead, please use [the issue tracker](https://github.com/bk138/droidVNC-NG/issues).
+## 원본과 다른 점
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/net.christianbeier.droidvnc_ng/)
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
-     alt="Get it on Google Play"
-     height="80">](https://play.google.com/store/apps/details?id=net.christianbeier.droidvnc_ng)
+| 바꾼 것 | 까닭 |
+|---|---|
+| 설치 패키지 이름 · 앱 이름 · 서버 주소를 설정 파일(`private/app-config.properties`)에서 받는다 | 원본과 함께 깔려도 섞이지 않게 · 쓰는 곳마다 다른 값을 소스에 두지 않게. 자바 패키지(namespace)는 네이티브 함수 이름 때문에 원본 그대로 둔다 |
+| 들어오는 포트(5900 · 5800)를 열지 않는다 · 내장 웹 뷰어를 뺐다 | 가게 와이파이의 다른 기기가 키오스크에 붙지 못하게 |
+| `AgentService` — 중계기로 늘 붙어 있는 대기 연결(TLS · 중계기 공개키 지문 고정) | 밖에서 들어갈 수 없는 매장 망에서도 [접속] 한 번으로 붙게 |
+| `SessionBridge` — [접속] 때만 화면 보내기를 켜고, 기기 안 임시 구멍(127.0.0.1 · 한 번만 받음)으로 역연결시켜 중계기로 넘긴다 | 하루 종일 화면을 찍지 않게. 화면 바이트는 TLS로만 지나간다 |
+| `ProvisionProvider` — adb 셸(uid 2000) · 루트만 부를 수 있는 등록 통로 | 기기 비밀이 USB 선으로만 지나가게 |
+| 접근성이 꺼지면 `WRITE_SECURE_SETTINGS`(세팅 때 adb로 부여)로 스스로 다시 켠다 | 무인 기기라 누를 사람이 없다 |
+| 권한을 묻는 창을 띄우지 않는다 · 앱이 죽었다 다시 떠도 화면 보내기를 혼자 켜지 않는다 | 무인 기기 · 세션은 중계기 명령으로만 시작 |
+| `MainService`를 바깥 앱에 공개하지 않는다 · 알림(broadcast)은 앱 안에서만 · 관리 화면 · 공유 화면 · 관리 설정(App Restrictions)을 뺐다 | 다른 앱이 원격을 켜거나 다른 서버로 보내지 못하게 |
+| 상태 화면 · 오픈소스 고지 화면(GPL 전문 · libjpeg-turbo · Bouncy Castle) | GPL · MIT 고지 의무 |
+| `Enroll` — 등록 안 된 앱이 숫자 6자리를 띄우고, 직원이 관리 서버(CRM)에서 승인하면 기기 비밀을 받아 간다 | USB 없이 다른 원격 프로그램으로 깔 때(아래 「원격 등록」) |
+| `AutoSetup` · `AutoSetupService` · `adb/` — 이 기기 자신의 무선 디버깅에 adb로 붙어 권한을 넣고 무선 디버깅을 끈다 | USB 없이 화면 공유 · 접근성 권한을 넣으려고 |
 
-## Features
+원본 파일을 고친 곳에는 `FORK:` 주석을 달고, 새 파일은 `app/src/main/java/kioskagent/`에 둔다.
 
-* View your Android device remotely with optional screen scaling for better performance.
-* Remote-control your Android device with mouse and keyboard (for keyboard Latin-1 charset plus some special keys,
-  supporting any kind of UI widget on Android 14 and newer, on older devices into EditText widgets only).
-  To enable this, you need to activate the AccessibilityService for the app on your device.
-* Copy text from a VNC viewer and paste it to your Android device. Server-to-client copy & paste works
-  automatically for text selected in editable text fields or manually by sharing text to droidVNC-NG
-  via Android's Share-To functionality.
-* Use keyboard shortcuts to trigger 'Recent Apps' overview, Home, Back, Power, and volume controls.
-* Magnify/zoom the screen with Ctrl plus scroll wheel.
-* Transfer files between an Android device and computer using TightVNC viewer for Windows version 1.3.x.
-* Secure your connection with a password. Note that setting a password is mandatory
-  in case you want to access the server using MacOS's built-in Screen Sharing app.
-* Choose a custom port for the VNC server.
-* Start the server automatically when your Android device boots. On Android 11 and newer this also works with kiosk-mode
-  launchers and [lock task mode](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode).
-* [Connect from your Android device to a listening VNC viewer](#reverse-vnc) without opening ports on your router.
-* [Connect to a UltraVNC-style Mode-2 repeater](#reverse-vnc) for remote access through a mediator server.
-* Pre-configure default settings via a JSON file or
-  [Mobile Device Management](https://developer.android.com/work/managed-configurations).
-* Discover your device automatically on the local network via Zeroconf/Bonjour.
-* See individual mouse pointers for each connected client on your device.
-* Control your Android device directly from any web browser using the built-in
-  [noVNC](https://github.com/novnc/noVNC) client — no separate VNC viewer required.
+## 원본에서 바꾼 파일
 
-## How to use
+원본 droidVNC-NG 2.22.3(태그 `v2.22.3`)에서 2026년 12월에 바꿨다(GPL-2.0 2조 (a)). 글로 된 파일은 머리에 `Modified 2026-12 for kiosk-vnc-agent` 표시가 있다.
 
-### Keyboard Shortcuts From a VNC Viewer
+| 구분 | 파일 |
+|---|---|
+| 고침 | `app/build.gradle` · `app/src/main/AndroidManifest.xml` · `app/src/main/keepRules/rules.keep` · `app/src/main/res/values/strings.xml` · `.gitignore` · `.github/workflows/ci.yml` |
+| 고침(자바 · 코틀린, `app/src/main/java/net/christianbeier/droidvnc_ng/` 아래) | `MainService.java` · `autostart/OnBootReceiver.java` · `autostart/OnPackageReplacedReceiver.kt` · `input/InputRequestActivity.java` · `server/NotificationRequestActivity.java` |
+| 바꿈(중립 아이콘) | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` · `ic_launcher_round.xml` · `mipmap-*dpi/ic_launcher.png` · `ic_launcher_round.png` |
+| 뺌 | `ui/MainActivity.java` · `ui/ShareActivity.kt` · `ui/WebViewActivity.kt` · `input/InputKeyShortcutSetupActivity.kt` · `mipmap-*dpi/ic_launcher_foreground.png` · 내장 웹 뷰어 연결(`app/src/main/assets/novnc/`) · 원본 홍보 · 스토어 자료(`fastlane/` · `logo.svg` · `notifications.svg` · `playstore-*.xcf`) · 원본 후원 · 이슈 양식(`.github/FUNDING.yml` · `.github/ISSUE_TEMPLATE/`) |
+| 이름 바꿈 | 원본 `README.md` → `README-upstream.md` |
+| 더함 | `app/src/main/java/kioskagent/` 전부 · `app/src/main/res/values/strings_agent.xml` · `colors_agent.xml` · `app/src/main/res/drawable/agent_launcher_fg.xml` · `app/src/main/assets/licenses/` · `app-config.properties.example` · 이 `README.md` |
 
-* **Ctrl-Shift-Esc** triggers 'Recent Apps' overview
-* **Home/Pos1** acts as Home button
-* **End** acts as Power button
-* **Escape** acts as Back button
-* **Ctrl-Alt-PageUp** increases audio volume
-* **Ctrl-Alt-PageDown** decreases audio volume
+`doc/`는 원본 문서 그대로다. 이 판에서는 다른 앱이 원격을 켜는 통로(`doc/Intent-Interface.md`)와 관리 설정(App Restrictions)이 막혀 있다.
 
-### Within a Local Area Network
+## 쓰는 곳마다 다른 것 — `private/`
 
-1. Install the app from either marketplace.
-2. Get it all the permissions required.
-3. Set a good password and consider turning the `Start on Boot` off.
-4. Connect to your local Wi-Fi. For accepting a connection your device should be connected to some Local Area Network that you can control, normally it is a router.
-5. Click `Start` and connect to your device.
+저장소 루트의 `private/` 폴더는 `.gitignore`에 있어 올라가지 않는다. 여기에 둔다:
 
-### From The Internet
+| 자리 | 무엇 |
+|---|---|
+| `private/app-config.properties` | 설치 패키지 이름 · 앱 이름 · 중계기 주소 · 포트 · SNI · WebSocket 경로 · 공개키 지문 · CRM 주소 · 소스 공개 주소 · adb 키 이름. 키와 뜻은 루트의 **`app-config.properties.example`**. 🔴 없으면 빌드가 멈춘다 |
+| `private/res/` (없어도 됨) | 저장소의 중립 문구 · 아이콘을 덮을 리소스. 같은 이름 · 같은 폴더(예: `values/` 안 `agent_status_hint` 문구 · `mipmap-*/ic_launcher.png` · `mipmap-anydpi-v26/ic_launcher.xml`)로 두면 디버그 · 릴리스 빌드에서 그쪽이 쓰인다 |
 
-**Disclaimer**: Anything else than password exchange is currently not encrypted, so use at your own risk!
+저장소에 든 문구는 「관리 화면」처럼 이름 없는 말로, 아이콘은 이름 없는 모니터 그림으로 되어 있다.
 
-If you want to accept incoming connections from VNC viewers:
+## 빌드
 
-1. You should allow [Port Forwarding](https://en.wikipedia.org/wiki/Port_forwarding) in your router's Firewall settings. Either find a [UPnP](https://en.wikipedia.org/wiki/Universal_Plug_and_Play) supported app to open ports dynamically or log in to your router's settings (usually open 192.168.1.1 in your browser, some routers have password written on them).
-2. Find Port Forwarding, usually it's somewhere in **Network - Firewall - Port Forwards**.
-3. Create a new rule, this is an example from OpenWRT firmware.
-   
-   Name: **VNC forwarding**
-   
-   Protocol: **TCP**
-   
-   Source zone: **wan** may be "internet", "modem", something that suggests the external source.
-   
-   External port: **5900** by default or whatever you specified in the app.
-   
-   Destination zone: **lan** something that suggests local network.
-   
-   Internal IP address: your device's local IP address, leaving **any** is less secure. The device's address may change over time! You can look it up in your routers' connected clients info.
-   
-   Internal port: same as external port.
+- JDK 21 · Android SDK(compileSdk 37) · NDK · CMake 3.22.1. 하위 모듈(libvncserver · libjpeg-turbo · noVNC)을 함께 받는다(`git clone --recursive`).
+- 윈도우에서는 경로에 한글 등 ASCII 밖 글자가 없는 곳에서 빌드하고, CMake의 `ninja`가 PATH에 있어야 한다(`<SDK>\cmake\3.22.1\bin`).
 
-4. Apply the settings, sometimes it requires rebooting a router.
-5. Figure out your public address i.e. <https://www.hashemian.com/whoami/>.
-6. Use this address and port from above to connect to your device.
+```
+mkdir -p private && cp app-config.properties.example private/app-config.properties   # 값 채우기
+./gradlew assembleRelease                              # 운영판(prod.*)
+./gradlew assembleRelease -PappVariant=local           # 로컬 시험판(local.*)
+```
 
-### Reverse VNC
+두 판이 있다. 설치 패키지 이름이 달라 한 기기에 같이 깔려도 서로 덮지 않는다. 디버그 빌드(`assembleDebug`)는 판과 상관없이 `debug.*` 값(개발 PC의 시험 중계기 · `adb reverse`)으로 붙는다.
 
-Here's how to connect to a listening VNC viewer or repeater without opening a server port:
-1. Leave the VNC port **blank**, which will get the Admin Panel to state the server **isn't** listening for incoming connections.
-2. Make outbound connections by choosing either "Connect to a **listening viewer**" or "Connect to a **repeater**".
-3. Optionally fill **Max. reconnect tries**. If you leave it empty, the default is **0** (no reconnect). Connections started from the [Intent Interface](doc/Intent-Interface.md) can set `EXTRA_RECONNECT_TRIES` instead.
+빌드할 때 `-P<키>=값`(예: `-PrelayHost=192.0.2.10`)으로 설정 파일 값을 덮을 수 있다. 지문이 비어 있으면 앱은 연결하지 않는다.
 
+릴리스는 서명 없이 나오므로(`app-release-unsigned.apk`) 빌드 도구의 `apksigner sign --ks <열쇠> --ks-key-alias <별칭> --v4-signing-enabled false …`로 서명한다. 열쇠 · 비밀번호 · 빌드 · 서명 스크립트는 이 저장소에 두지 않는다. 🔴 같은 열쇠로 서명해야 깔린 앱 위에 업데이트가 된다(열쇠를 잃으면 기기마다 지우고 다시 세팅).
 
-### How to Pre-seed Preferences
+## 키오스크 세팅(adb)
 
-DroidVNC-NG can be supplied with defaults for preferences that apply if preferences
-were not changed by the user.
+`<패키지>` = 설정 파일의 `applicationId`.
 
-See the [Preseed Preferences Docs](doc/Preseed-Preferences.md) for more details.
+```
+adb install -r -g app.apk
+adb shell pm grant <패키지> android.permission.WRITE_SECURE_SETTINGS
+adb shell appops set <패키지> PROJECT_MEDIA allow
+adb shell appops set <패키지> SYSTEM_ALERT_WINDOW allow
+adb shell dumpsys deviceidle whitelist +<패키지>
+adb shell settings put secure enabled_accessibility_services <기존 값>:<패키지>/net.christianbeier.droidvnc_ng.InputService
+adb shell settings put secure accessibility_enabled 1
+adb shell content call --uri content://<패키지>.provision --method set --arg <기기번호>.<기기비밀>
+adb shell content call --uri content://<패키지>.provision --method status
+```
 
-### Remote Control via the Intent Interface
+## 원격 등록
 
-droidVNC-NG features a remote control interface by means of Intents. This allows starting the VNC
-server from other apps or on certain events. It is designed to be working with automation apps
-like [MacroDroid](https://www.macrodroid.com/), [Automate](https://llamalab.com/automate/) or
-[Tasker](https://tasker.joaoapps.com/) as well as to be called from code.
+USB 없이: 직원이 다른 원격 프로그램으로 키오스크에 들어가 브라우저로 관리 서버의 설치 안내 주소를 열고 이 앱을 받는다.
 
-See the [Intent Interface Docs](doc/Intent-Interface.md) for more details.
+1. **등록** — 기기 비밀이 없으면 상태 화면이 `POST /api/remote-enroll/pair`(`platform: "android"`)로 숫자 6자리와 비밀 표를 받아 띄운다. 직원이 관리 서버에서 그 숫자로 가게 · 자리를 고르면, 앱이 표로 물어 승인을 보고 `POST /api/remote-enroll/pair/android`로 `provision`(기기번호.비밀)을 받는다 — USB 세팅이 `content call`로 넣는 값과 같다(`Enroll` · `CrmApi`). 관리 서버 주소는 빌드 값 `CRM_BASE`(설정 파일 `crmBase` · 비우면 중계기와 같은 자리 · `crmPinned=true`면 중계기 지문으로 확인).
+2. **[자동 설정]**(안드로이드 11 이상 · 와이파이) — 개발자 옵션 › 무선 디버깅 › 「페어링 코드로 기기 페어링」 창의 숫자 6자리로 이 기기 adbd와 페어링하고(`adb/AdbPairing` · SPAKE2), 연결 자리에 붙어(`adb/AdbShell` · STLS → TLS) USB 세팅과 같은 권한을 넣은 뒤 `adb_wifi_enabled 0`.
+   - 숫자는 두 길로 온다: 알림 칸 [숫자 넣기](현장) · **관리 서버에 넣은 숫자**(등록된 기기면 3초마다 `POST /api/remote-devices/android/setup`을 기기 비밀로 부르며 단계도 알림 — `CrmApi.setupPoll`). 안드로이드 12 이상은 알림 칸을 끝까지 내리면 설정 앱이 페어링 창을 닫아서, 원격으로는 관리 서버 길이 확실하다.
+   - 페어링 TLS의 키 값(exporter)은 안드로이드 12(API 31)부터 `SSLSockets.exportKeyingMaterial`로, **11은 Bouncy Castle TLS**(`org.bouncycastle:bctls-jdk18on:1.87` · MIT · `adb/BcTls` — 키 값은 `notifyHandshakeComplete`에서만 뽑힌다)로.
+   - 연결 자리는 mDNS `_adb-tls-connect._tcp`로 찾고, 6초 안에 못 찾으면 루프백 임시 포트 범위를 훑어 STLS로 답하는 자리를 고른다(`adb/AdbPortScan` · mdnsd가 다시 뜨면 알림이 사라지는 기기가 있다).
+3. 안 되면 [간단 설정] — 접근성만(화면은 접근성으로 찍음).
 
-## Building
-
-* After cloning the repo, make sure you have the required git submodules set up via `git submodule update --init`.
-* Then simply build via Android Studio or `gradlew`.
- 
-
-## Contributing
-
-Contributions to the project are very welcome and encouraged! They can come in many forms.
-You can:
-
-  * Submit a feature request or bug report as an [issue](https://github.com/bk138/droidVNC-NG/issues).
-  * Provide info for [issues that require feedback](https://github.com/bk138/droidVNC-NG/labels/answer-needed).
-  * Add features or fix bugs via [pull requests](https://github.com/bk138/droidVNC-NG/pulls).
-    Please note [there's a list of issues](https://github.com/bk138/droidVNC-NG/labels/help%20wanted)
-	where contributions are especially welcome. Also, please adhere to the [contribution guidelines](CONTRIBUTING.md).
-
-
-## Notes
-
-* Requires at least Android 7.
-
-* [Since Android 10](https://developer.android.com/about/versions/10/privacy/changes#screen-contents),
-the permission to access the screen contents has to be given on each start and is not saved. You can,
-however, work around this by installing [adb](https://developer.android.com/studio/command-line/adb)
-(or simply Android Studio) on a PC, connecting the device running droidVNC-NG to that PC and running
-`adb shell cmd appops set net.christianbeier.droidvnc_ng PROJECT_MEDIA allow` once. Alternatively, if
-using the intent interface, you can also start with `net.christianbeier.droidvnc_ng.EXTRA_FALLBACK_SCREEN_CAPTURE`
-set to true.
-
-* You can also use adb to manually give input permission prior to app start via `adb shell settings put secure enabled_accessibility_services net.christianbeier.droidvnc_ng/.InputService:$(adb shell settings get secure enabled_accessibility_services)`.
-
-* If you are getting a black screen in a connected VNC viewer despite having given all permissions, it
-might be that your device does not support Android's MediaProjection API correctly. To find out, you can
-try screen recording with another app, [ScreenRecorder](https://gitlab.com/vijai/screenrecorder). If it
-fails as well, your device most likely does not support screen recording via MediaProjection. This is
-known to be the case for [Android-x86](https://www.android-x86.org).
-
-* In case you happen to have a board with an Ethernet interface and experience strange hangs during a
-VNC session, setting the interface to a slower speed might help. This workaround can be applied with
-[mii-tool](https://github.com/bk138/droidVNC-NG/issues/121#issuecomment-2150790814), for instance.
-
-* If you see a a floating button similar to [this](https://user-images.githubusercontent.com/6049993/194750108-a808b9c3-2bc6-4cdd-ba40-b9c59476a456.jpg)
-on your screen after enabling accessibility, make sure you have the "shortcut" option in accessibility settings
-turned to off.
-
-* Due to [limitations in Android API](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/media/java/android/media/projection/MediaProjectionConfig.java#122),
-  secondary displays are not supported.
-
-* On some Android TVs, mouse input is not routed through. This seems to be an OS issue caused by the
-  manufacturer's build config. You can still navigate the TV user interface via a VNC viewer by using
-  cursor keys and Enter.
-
-* Starting with Android 16, [app components can opt-out of of accepting input from AccessibilityService](https://android-developers.googleblog.com/2025/12/enhancing-android-security-stop-malware.html),
-  so these will not be getting input from droidVNC-NG.
-
-* On Android 7 to 9, typing text into text fields with active autocomplete, most notably the
-  Google search box, may come out in the wrong order, e.g. typing `hallo` yields `ollah`. This is
-  an issue in the respective apps in combination with remote input and only occurs on these
-  Android versions.
-
-
-
+시험용 스위치(디버그판만 · `adb shell setprop`): `debug.agent.force_pair 1`(adb 인증이 꺼진 에뮬레이터에서 바로 붙기를 건너뜀) · `debug.agent.pair_bc 1`(12 이상에서도 Bouncy Castle) · `debug.agent.force_scan 1`(mDNS 연결 자리 무시).

@@ -1,8 +1,12 @@
+# droidVNC-NG (GPL-2.0) file. Modified 2026-12 for kiosk-vnc-agent: runs on the main branch and builds with the
+# example config, because private/app-config.properties is not in the repository (see README.md).
 name: CI
 
 on:
+  push:
+    branches: [ "main" ]
   pull_request:
-    branches: [ "master" ]
+    branches: [ "main" ]
 
 jobs:
   build:
@@ -17,5 +21,7 @@ jobs:
         java-version: '21'
         distribution: 'temurin'
         cache: gradle
+    - name: Use the example build config
+      run: mkdir -p private && cp app-config.properties.example private/app-config.properties
     - name: Assemble Release Build
       run: ./gradlew assembleRelease

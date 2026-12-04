@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 이 판에서 더한 글자. 무인 키오스크용이라 한국어 하나만 둔다.
-     쓰는 곳마다 다른 문구(회사 · 관리 화면 이름)는 private/res/values/에 같은 이름으로 두면 그쪽이 쓰인다(README-KIOSK). -->
+     쓰는 곳마다 다른 문구(회사 · 관리 화면 이름)는 private/res/values/에 같은 이름으로 두면 그쪽이 쓰인다(README.md). -->
 <resources>
     <string name="agent_channel_agent" translatable="false">원격 지원 대기</string>
     <string name="agent_channel_session" translatable="false">원격 지원 중</string>

@@ -1,3 +1,9 @@
+/*
+ * droidVNC-NG (GPL-2.0) file.
+ *
+ * Modified 2026-12 for kiosk-vnc-agent (changed spots are marked "FORK:"; see README.md):
+ * never shows the notification permission dialog (unattended device; granted with adb at setup).
+ */
 
 package net.christianbeier.droidvnc_ng.server;
 

@@ -13,5 +13,5 @@
 .externalNativeBuild
 .cxx
 
-# 쓰는 곳마다 다른 설정 · 문구 · 아이콘(README-KIOSK) — 예시는 app-config.properties.example
+# 쓰는 곳마다 다른 설정 · 문구 · 아이콘(README.md) — 예시는 app-config.properties.example
 /private/

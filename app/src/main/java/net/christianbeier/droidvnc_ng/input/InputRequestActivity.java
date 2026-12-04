@@ -5,6 +5,9 @@
  *
  * Copyright (C) 2020 Kitchen Armor.
  *
+ * Modified 2026-12 for kiosk-vnc-agent (changed spots are marked "FORK:"; see README.md):
+ * never shows the accessibility dialog (unattended device); continues view-only instead.
+ *
  * You can redistribute and/or modify this program under the terms of the
  * GNU General Public License version 2 as published by the Free Software
  * Foundation.

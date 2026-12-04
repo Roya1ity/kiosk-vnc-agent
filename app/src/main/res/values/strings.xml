@@ -1,4 +1,5 @@
 <resources>
+    <!-- droidVNC-NG (GPL-2.0) file. Modified 2026-12 for kiosk-vnc-agent: app_name moved to app/build.gradle (resValue). -->
     <!-- app_name은 app/build.gradle resValue(운영판 · 로컬판 이름이 다름 · 2026-12-02) -->
     <string name="main_activity_title">droidVNC-NG Admin Panel</string>
     <string name="main_activity_settings">Settings</string>

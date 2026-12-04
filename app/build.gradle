@@ -1,0 +1,267 @@
+plugins {
+    id 'com.android.application'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.serialization' version "$kotlin_version"
+}
+
+// 쓰는 곳마다 다른 것은 저장소에 두지 않고 루트의 private/ 폴더(.gitignore)에 둔다(README-KIOSK).
+//   private/app-config.properties — 설치 패키지 · 앱 이름 · 중계기 주소 · 지문 · CRM 주소 · 소스 공개 주소 · adb 키 이름.
+//     키 · 뜻은 루트의 app-config.properties.example. 없으면 빌드를 멈춘다(예시 값으로 몰래 빌드돼 연결 안 되는 앱이 나가지 않게).
+//     글자는 UTF-8로 읽는다(앱 이름에 한글).
+//   private/res/ — (있으면) 같은 이름의 문구 · 아이콘으로 저장소의 중립 리소스를 덮는다(디버그 · 릴리스 모두).
+def privateDir = rootProject.file('private')
+def cfgFile = new File(privateDir, 'app-config.properties')
+if (!cfgFile.exists()) {
+    throw new GradleException("private/app-config.properties 가 없습니다 — 저장소 루트의 app-config.properties.example 을 private/app-config.properties 로 복사해 값을 채우세요.")
+}
+def cfgCfg = new Properties()
+cfgFile.withReader('UTF-8') { cfgCfg.load(it) }
+
+// 값 고르는 순서: 빌드 때 준 -P<key>=값 > 설정 파일 「<판>.<key>」 > fallback(없으면 멈춤).
+// -P로 빈 글자를 주면 relaySni · relayWsPath만 「비움」으로 받고, 나머지는 준 적 없는 것으로 본다.
+// 🔴 `?:`로 고르지 않는다 — 그루비에선 빈 글자도 거짓이라 `-PrelaySni=`가 기본값으로 돌아갔다(12-02).
+def cfgEmptyOk = ['relaySni', 'relayWsPath']
+def cfgValue = { String prefix, String key, String fallback = null ->
+    if (project.hasProperty(key)) {
+        def v = project.property(key).toString()
+        if (!v.isEmpty() || cfgEmptyOk.contains(key)) return v
+    }
+    def k = prefix ? "${prefix}.${key}".toString() : key
+    if (cfgCfg.containsKey(k)) return cfgCfg.getProperty(k).trim()
+    if (fallback != null) return fallback
+    throw new GradleException("private/app-config.properties 에 ${k} 가 없습니다 — app-config.properties.example 참고")
+}
+def cfgBool = { String prefix, String key ->
+    def v = cfgValue(prefix, key)
+    if (!(v in ['true', 'false'])) throw new GradleException("${prefix}.${key} 는 true 또는 false 여야 합니다 (지금: '${v}')")
+    return v
+}
+def cfgPort = { String prefix, String key ->
+    def v = cfgValue(prefix, key)
+    if (!(v ==~ /\d{1,5}/)) throw new GradleException("${prefix}.${key} 는 포트 숫자여야 합니다 (지금: '${v}')")
+    return v
+}
+// CRM 주소를 비우면 중계기와 같은 자리 https://<relayHost>:<relayPort>를 쓴다.
+def cfgCrmBase = { String prefix, String host, String port ->
+    def v = cfgValue(prefix, 'crmBase', '')
+    return v.isEmpty() ? "https://${host}:${port}".toString() : v
+}
+
+android {
+    compileSdk 37
+
+    defaultConfig {
+        // droidVNC-NG 2.22.3을 무인 키오스크용으로 고친 판(GPL-2.0). 자바 패키지(namespace)는
+        // 네이티브 함수 이름이 묶여 있어 원본 그대로 두고, 설치 패키지 이름(applicationId)만 설정 파일 값으로 바꾼다.
+        minSdk 24
+        targetSdk 36
+        versionCode 110
+        versionName "1.1.0"
+
+        // 두 판 — 운영판(prod.*, 기본) · 로컬 시험판(local.*, `-PappVariant=local`). 설치 패키지 이름이 달라야
+        // 한 기기에 같이 깔려도 서로 덮지 않는다. 값은 private/app-config.properties.
+        def localVariant = (project.findProperty('appVariant') ?: '') == 'local'
+        def v = localVariant ? 'local' : 'prod'
+        applicationId cfgValue(v, 'applicationId')
+        if (localVariant) {
+            def nameSuffix = cfgValue(v, 'versionNameSuffix', '')
+            if (!nameSuffix.isEmpty()) versionNameSuffix nameSuffix
+        }
+        resValue "string", "app_name", cfgValue(v, 'appName')
+
+        // 중계기 주소 · 포트 · TLS 이름(SNI) · WebSocket 경로 · 인증서 공개키 지문(SHA-256 SPKI, base64, 쉼표로 여럿).
+        // 지문이 비면 앱은 연결하지 않는다. WS 경로를 비우면 중계기 TLS 포트에 줄 규약으로 바로 붙는다(옛 방식) · SNI를 비우면 주소 이름을 쓴다.
+        def relayHostFinal = cfgValue(v, 'relayHost')
+        def relayPortFinal = cfgPort(v, 'relayPort')
+        buildConfigField "String", "RELAY_HOST", "\"${relayHostFinal}\""
+        buildConfigField "int", "RELAY_PORT", "${relayPortFinal}"
+        // CRM 주소 — 등록 안 된 앱이 숫자 6자리를 받아 띄우고, 직원이 CRM에서 승인하면 장비 · 기기 비밀을 스스로 받아 간다
+        // (/api/remote-enroll/pair · /pair/android). CRM_PINNED=true면 시스템 인증서 대신 중계기 지문으로 확인한다(개발 열쇠 쓰는 로컬 시험용).
+        buildConfigField "String", "CRM_BASE", "\"${cfgCrmBase(v, relayHostFinal, relayPortFinal)}\""
+        buildConfigField "boolean", "CRM_PINNED", "${cfgBool(v, 'crmPinned')}"
+        buildConfigField "String", "RELAY_SNI", "\"${cfgValue(v, 'relaySni', '')}\""
+        buildConfigField "String", "RELAY_WS_PATH", "\"${cfgValue(v, 'relayWsPath', '')}\""
+        buildConfigField "String", "RELAY_PINS", "\"${cfgValue(v, 'relayPins', '')}\""
+        buildConfigField "String", "UPSTREAM_VERSION", "\"droidVNC-NG 2.22.3\""
+        // GPL 소스 공개 주소(앱 [라이선스] 화면) — 고친 소스를 올린 곳.
+        buildConfigField "String", "SOURCE_URL", "\"${cfgValue(null, 'sourceUrl', 'https://github.com/bk138/droidVNC-NG')}\""
+        // [자동 설정]이 이 기기 무선 디버깅과 페어링할 때 쓰는 adb 키 이름(기기 「페어링된 기기」 목록에 보임).
+        def adbKeyName = cfgValue(null, 'adbKeyName', 'kiosk-vnc-agent')
+        if (!(adbKeyName ==~ /[\x20-\x7e]+/) || adbKeyName.contains('"') || adbKeyName.contains('\\')) {
+            throw new GradleException("adbKeyName 은 영문 · 숫자 · 기호(따옴표 · 역슬래시 빼고)만 됩니다 (지금: '${adbKeyName}')")
+        }
+        buildConfigField "String", "ADB_KEY_NAME", "\"${adbKeyName}\""
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        externalNativeBuild {
+            cmake {
+                // specify explicit target list to exclude examples, tests, utils. etc from used libraries
+                targets "vncserver", "droidvnc-ng"
+            }
+        }
+
+        ndk {
+            debugSymbolLevel = 'FULL'
+        }
+
+    }
+
+    buildTypes {
+        debug {
+            // 디버그 빌드는 판과 상관없이 debug.* 값(개발 PC의 개발 중계기 · 개발 키 지문). WS 경로는 판 값을 그대로 쓴다.
+            def debugHost = cfgValue('debug', 'relayHost')
+            def debugPort = cfgPort('debug', 'relayPort')
+            buildConfigField "String", "RELAY_HOST", "\"${debugHost}\""
+            buildConfigField "int", "RELAY_PORT", "${debugPort}"
+            buildConfigField "String", "RELAY_SNI", "\"${cfgValue('debug', 'relaySni', '')}\""
+            buildConfigField "String", "RELAY_PINS", "\"${cfgValue('debug', 'relayPins', '')}\""
+            buildConfigField "String", "CRM_BASE", "\"${cfgCrmBase('debug', debugHost, debugPort)}\""
+            buildConfigField "boolean", "CRM_PINNED", "${cfgBool('debug', 'crmPinned')}"
+        }
+        release {
+            optimization {
+                enable = true
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            version '3.22.1'
+            path 'src/main/cpp/CMakeLists.txt'
+        }
+    }
+    namespace 'net.christianbeier.droidvnc_ng'
+
+    // private/res가 있으면 빌드 종류(debug · release) 쪽 리소스로 얹는다 — 같은 이름이면 main(저장소의 중립 문구 · 아이콘)을 덮는다.
+    def privateRes = new File(privateDir, 'res')
+    if (privateRes.isDirectory()) {
+        sourceSets {
+            debug.res.srcDirs += privateRes
+            release.res.srcDirs += privateRes
+        }
+    }
+
+    packaging {
+        resources {
+            // BouncyCastle 세 묶음(bctls · bcutil · bcprov)에 같은 라이선스 글이 하나씩 — 하나만 싣는다(내용 같음 · 고지는 남김).
+            pickFirsts += ['META-INF/LICENSE.md', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    kotlinOptions {
+        jvmTarget = '11'
+    }
+    buildFeatures {
+        buildConfig true
+        // app_name을 운영판 · 로컬판으로 나눠 넣는다(defaultConfig resValue · 2026-12-02).
+        resValues true
+    }
+}
+
+// Generates InputKeysymTable.kt from libvncserver's rfb/keysym.h: a data-only object shaped like
+// libxkbcommon's ks_tables.h -- one case-sensitively sorted name blob plus parallel offset/keysym
+// arrays and a keysym-ordered index. The lookups over that data are hand-written in InputKeysyms.kt.
+// The source is registered through the AGP variant API (addGeneratedSourceDirectory) so Android
+// Studio lists it under generated sources; it is not checked in.
+abstract class GenerateKeysyms extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getKeysymHeader()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void generate() {
+        def pkgDir = new File(outputDir.get().asFile, 'net/christianbeier/droidvnc_ng/input')
+        pkgDir.mkdirs()
+        // Parse `#define XK_<Name> 0x<hex>` lines, keeping header order and the first of any
+        // duplicate macro name.
+        def entries = []
+        def seen = new HashSet<String>()
+        int order = 0
+        keysymHeader.get().asFile.eachLine('UTF-8') { line ->
+            def m = (line =~ /^#define\s+XK_(\w+)\s+0x([0-9A-Fa-f]+)\b/)
+            if (m && seen.add(m[0][1])) {
+                entries << [name: m[0][1], hex: m[0][2], sym: Long.parseLong(m[0][2], 16), header: order++]
+            }
+        }
+        // NAMES/OFFSETS/KEYSYMS share one case-sensitive by-name order, so the blob's physical layout
+        // doubles as the search index for name -> keysym.
+        def byName = entries.sort(false) { it.name }
+        def names = new StringBuilder()
+        def offsets = []
+        byName.each { e -> offsets << names.length(); names << e.name }
+        offsets << names.length()
+        // A single Kotlin string literal must stay under the 64KB UTF-8 constant-pool limit; all XK_
+        // names are ASCII so length == bytes. rfb/keysym.h sits near 20KB, but fail loudly if it grows.
+        if (names.length() >= 60000) {
+            throw new GradleException("keysym NAMES blob is ${names.length()} chars -- too large for one string literal")
+        }
+        // BY_KEYSYM indexes every entry (into the by-name arrays) ordered by keysym, header order kept
+        // within a keysym's aliases, so a reverse lookup lands on a contiguous run in header order.
+        def byKeysym = (0..<byName.size()).toList().sort(false) { a, b ->
+            (byName[a].sym <=> byName[b].sym) ?: (byName[a].header <=> byName[b].header)
+        }
+
+        def sb = new StringBuilder()
+        sb << '/* Generated from libvncserver rfb/keysym.h -- do not edit. */\n'
+        sb << 'package net.christianbeier.droidvnc_ng.input\n\n'
+        sb << '/**\n'
+        sb << " * Keysym name table generated at build time from libvncserver's rfb/keysym.h, laid out the way\n"
+        sb << ' * libxkbcommon\'s ks_tables.h is. [NAMES] is every XK_ name ("XK_" prefix stripped) concatenated\n'
+        sb << ' * with no separators, ordered case-sensitively by name; [OFFSETS] holds each name\'s half-open\n'
+        sb << ' * span in [NAMES] (entry i is NAMES[OFFSETS[i] until OFFSETS[i + 1]]); [KEYSYMS] is the parallel\n'
+        sb << " * keysym for each name. [BY_KEYSYM] lists every entry index ordered by keysym, a keysym's\n"
+        sb << ' * aliases kept in header order. The searches over this data live in the hand-written\n'
+        sb << ' * [InputKeysyms].\n'
+        sb << ' */\n'
+        sb << 'internal object InputKeysymTable {\n'
+        sb << "    const val NAMES =\n        \"${names}\"\n\n"
+
+        def emitArray = { String decl, List vals, Closure fmt ->
+            sb << "    val $decl = ${decl == 'KEYSYMS' ? 'longArrayOf' : 'intArrayOf'}(\n"
+            vals.collate(16).each { row -> sb << '        ' << row.collect(fmt).join(', ') << ',\n' }
+            sb << '    )\n\n'
+        }
+        emitArray('OFFSETS', offsets) { it.toString() }
+        emitArray('KEYSYMS', byName) { "0x${it.hex}L" }
+        emitArray('BY_KEYSYM', byKeysym) { it.toString() }
+        sb << '}\n'
+        new File(pkgDir, 'InputKeysymTable.kt').text = sb.toString()
+    }
+}
+
+def generateKeysyms = tasks.register('generateKeysyms', GenerateKeysyms) {
+    keysymHeader.set(rootProject.file('libvncserver/include/rfb/keysym.h'))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.kotlin.addGeneratedSourceDirectory(generateKeysyms) { it.getOutputDir() }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.preference:preference:1.2.1'
+    implementation "androidx.core:core:1.19.1"
+    implementation 'com.google.android.material:material:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+    // [자동 설정] 페어링 TLS — 안드로이드 11엔 키 값 뽑는 공개 API가 없어 BouncyCastle 저수준 TLS로 맺는다(adb/BcTls.java · 2026-12-03).
+    // Bouncy Castle Licence(MIT식) — GPL-2.0과 함께 쓴다. bcprov · bcutil은 따라 붙는다.
+    implementation 'org.bouncycastle:bctls-jdk18on:1.87'
+}
+repositories {
+    mavenCentral()
+}

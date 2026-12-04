@@ -1,0 +1,11 @@
+# Add project specific R8 rules here.
+# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+#
+# For more details, see
+#   https://d.android.com/r/tools/r8/keep-rules
+
+# We're open source, not worth hiding anything
+-dontobfuscate
+
+# BouncyCastle(페어링 TLS · adb/BcTls.java) — 쓰지 않는 공급자 · JCA 쪽 참조 경고만 끈다. 동작은 릴리스(R8) 판으로 확인한다.
+-dontwarn org.bouncycastle.**

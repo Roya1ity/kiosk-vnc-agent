@@ -1,0 +1,63 @@
+# kiosk-vnc-agent 빌드 설정 — 예시
+#
+# 이 파일을 private/app-config.properties 로 복사해 값을 채운다(private/ 폴더는 .gitignore).
+#   mkdir -p private && cp app-config.properties.example private/app-config.properties
+# 파일이 없으면 빌드가 멈춘다. 문구 · 아이콘을 바꾸려면 private/res/ 에 같은 이름의 리소스를 둔다(README-KIOSK).
+# 글자는 UTF-8로 읽는다(앱 이름에 한글을 써도 된다).
+#
+# 값 고르는 순서: 빌드할 때 준 -P<키>=값 > 이 파일의 「<판>.<키>」 > 기본값.
+#   예) ./gradlew assembleRelease -PappVariant=local -PrelayHost=192.0.2.10
+#   -P로 빈 값을 주면 relaySni · relayWsPath 만 「비움」으로 받고, 나머지 키는 준 적 없는 것으로 본다.
+#
+# 판
+#   prod.*  — 운영판(기본)
+#   local.* — 로컬 시험판(-PappVariant=local). 설치 패키지 이름을 운영판과 다르게 둬야 한 기기에 같이 깔려도 서로 덮지 않는다.
+#   debug.* — 디버그 빌드(assembleDebug). 판과 상관없이 이 값으로 붙는다(relayWsPath 는 판 값을 쓴다).
+#
+# 키
+#   applicationId     설치 패키지 이름(prod · local). 한 번 내보낸 뒤 바꾸면 깔린 앱 위에 업데이트가 안 된다.
+#   versionNameSuffix 판 이름 끝에 붙일 글자(local만 · 비워도 됨)
+#   appName           앱 이름(prod · local)
+#   relayHost         중계기 주소(이름 또는 IP)
+#   relayPort         중계기 포트
+#   relaySni          TLS 이름(SNI). 비우면 relayHost 를 쓴다. 한 443 포트에서 이름으로 중계기 전용 인증서를 고를 때 쓴다.
+#   relayWsPath       WebSocket 경로(예: /vnc/agent). 비우면 중계기 TLS 포트에 줄 규약으로 바로 붙는다.
+#   relayPins         중계기 인증서 공개키 지문 — SHA-256(SPKI)를 base64로, 쉼표로 여럿(주 · 예비). 비우면 앱은 연결하지 않는다.
+#                     만드는 법: openssl x509 -in relay.crt -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64
+#   crmBase           등록 · 자동 설정 API를 부를 CRM 주소. 비우면 https://<relayHost>:<relayPort>
+#   crmPinned         true면 CRM 인증서를 시스템 인증서 대신 relayPins 지문으로 확인한다(자체 서명 열쇠를 쓰는 시험 서버용). true · false
+#   sourceUrl         (판 없음) 앱 [라이선스] 화면에 보일 소스 공개 주소. GPL에 따라 고친 소스를 올린 곳을 적는다.
+#   adbKeyName        (판 없음) [자동 설정]이 기기 무선 디버깅과 페어링할 때 쓰는 adb 키 이름(영문 · 숫자 · 기호). 기본 kiosk-vnc-agent
+#
+# 아래 값은 모두 예시다(example.com · 빈 지문 = 연결 안 됨).
+
+sourceUrl=https://github.com/your-org/kiosk-vnc-agent
+adbKeyName=Example Remote
+
+prod.applicationId=com.example.remote
+prod.appName=Example Remote
+prod.relayHost=relay.example.com
+prod.relayPort=443
+prod.relaySni=
+prod.relayWsPath=/vnc/agent
+prod.relayPins=
+prod.crmBase=https://crm.example.com
+prod.crmPinned=false
+
+local.applicationId=com.example.remote.local
+local.versionNameSuffix=-local
+local.appName=Example Remote (local)
+local.relayHost=127.0.0.1
+local.relayPort=7443
+local.relaySni=
+local.relayWsPath=/vnc/agent
+local.relayPins=
+local.crmBase=
+local.crmPinned=true
+
+debug.relayHost=127.0.0.1
+debug.relayPort=7443
+debug.relaySni=
+debug.relayPins=
+debug.crmBase=
+debug.crmPinned=true

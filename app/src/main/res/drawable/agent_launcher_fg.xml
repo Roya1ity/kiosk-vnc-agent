@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 중립 앱 아이콘 앞면: 흰 모니터(108dp 판 · 가운데 66dp 안). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.24"
+        android:pathData="M40.12,39.78 H67.88 A2.5,2.5 0 0 1 70.38,42.28 V59.24 A2.5,2.5 0 0 1 67.88,61.74 H40.12 A2.5,2.5 0 0 1 37.62,59.24 V42.28 A2.5,2.5 0 0 1 40.12,39.78 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51.48,62.64 H56.52 V68.4 H51.48 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.08,67.68 H61.92 A1.44,1.44 0 0 1 63.36,69.12 V69.48 A1.44,1.44 0 0 1 61.92,70.92 H46.08 A1.44,1.44 0 0 1 44.64,69.48 V69.12 A1.44,1.44 0 0 1 46.08,67.68 Z" />
+</vector>
